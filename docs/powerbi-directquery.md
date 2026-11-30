@@ -33,7 +33,11 @@ details itself.
 ## 2. Install the connector
 
 1. Download `pinot-odbc-powerbi-connector-<version>.mez` from the
-   [releases](https://github.com/startreedata/pinot-odbc-driver/releases).
+   [releases](https://github.com/startreedata/pinot-odbc-driver/releases) if
+   the asset is available. If the release has no `.mez` (for example,
+   `v1.0.0`), check out `main` and follow the
+   [connector build instructions](../powerbi-connector/README.md#building).
+   Use the resulting `PinotODBC.mez` in step 2.
 2. Copy it to `Documents\Power BI Desktop\Custom Connectors`
    (create the folder if it doesn't exist).
 3. The connector is unsigned, so allow it in Power BI Desktop:
