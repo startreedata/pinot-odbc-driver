@@ -20,8 +20,8 @@
 # Environment overrides:
 #   PINOT_IMAGE      docker image       (default apachepinot/pinot:1.5.1)
 #   CONTAINER_NAME   container name     (default pinot-odbc-quickstart)
-#   BROKER_PORT      host broker port   (default 8000)
-#   CONTROLLER_PORT  host controller port (default 9000)
+#   BROKER_PORT      host broker port   (default 8000, 0 for automatic)
+#   CONTROLLER_PORT  host controller port (default 9000, 0 for automatic)
 #   READY_TIMEOUT    seconds to wait for the table (default 600)
 #   KEEP_CLUSTER=1   leave the container running after the tests
 
@@ -45,20 +45,25 @@ fi
 cleanup() {
   if [[ "${KEEP_CLUSTER:-0}" != "1" ]]; then
     echo "Tearing down container ${CONTAINER_NAME}..."
-    docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
+    docker rm -f "${container_id}" >/dev/null 2>&1 || true
   else
     echo "KEEP_CLUSTER=1 set; leaving ${CONTAINER_NAME} running."
   fi
 }
-trap cleanup EXIT
 
-docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
-
-echo "Starting Pinot quickstart (${PINOT_IMAGE})..."
-docker run -d --name "${CONTAINER_NAME}" \
+# A name collision must leave the existing container alone. Only install
+# cleanup after we own a container, including when port binding fails at start.
+echo "Starting Pinot quickstart (${PINOT_IMAGE}) as ${CONTAINER_NAME}..."
+container_id=$(docker create --name "${CONTAINER_NAME}" \
   -p "${CONTROLLER_PORT}:9000" \
   -p "${BROKER_PORT}:8000" \
-  "${PINOT_IMAGE}" QuickStart -type batch >/dev/null
+  "${PINOT_IMAGE}" QuickStart -type batch)
+trap cleanup EXIT
+docker start "${container_id}" >/dev/null
+
+# Docker can publish both IPv4 and IPv6 bindings. Read one host port per service.
+BROKER_PORT=$(docker port "${container_id}" 8000/tcp | sed -n '1s/.*://p')
+CONTROLLER_PORT=$(docker port "${container_id}" 9000/tcp | sed -n '1s/.*://p')
 
 echo -n "Waiting for baseballStats to become queryable"
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
@@ -74,13 +79,13 @@ until response=$(curl -s -m 5 -X POST -H 'Content-Type: application/json' \
   if (( $(date +%s) > deadline )); then
     echo
     echo "Pinot quickstart did not become ready within ${READY_TIMEOUT}s" >&2
-    docker logs --tail 50 "${CONTAINER_NAME}" >&2 || true
+    docker logs --tail 50 "${container_id}" >&2 || true
     exit 1
   fi
-  if ! docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null | grep -q true; then
+  if ! docker inspect -f '{{.State.Running}}' "${container_id}" 2>/dev/null | grep -q true; then
     echo
     echo "Pinot container exited unexpectedly" >&2
-    docker logs --tail 50 "${CONTAINER_NAME}" >&2 || true
+    docker logs --tail 50 "${container_id}" >&2 || true
     exit 1
   fi
   echo -n "."
