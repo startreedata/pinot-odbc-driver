@@ -95,4 +95,8 @@ jobs:
           cmake --build build -j
 
       - name: Run live integration tests against the Pinot quickstart
+        env:
+          CONTAINER_NAME: pinot-odbc-${{ github.run_id }}-${{ github.run_attempt }}
+          BROKER_PORT: '0'
+          CONTROLLER_PORT: '0'
         run: ./test/run_docker_integration.sh
