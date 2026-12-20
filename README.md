@@ -105,10 +105,15 @@ cmake --build build
 ### Windows
 
 Requirements: Visual Studio 2019+ (or Build Tools) and [vcpkg](https://vcpkg.io)
-for libcurl; the ODBC SDK ships with the Windows SDK.
+for libcurl. The ODBC SDK ships with the Windows SDK.
+
+For 64-bit Windows, use the same vcpkg triplet as the release build. It links
+libcurl statically so Excel and Power BI can load the driver without a separate
+libcurl DLL.
 
 ```powershell
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
+cmake -S . -B build -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
 cmake --build build --config Release
 # -> build\Release\pinot_odbc.dll
 ctest --test-dir build -C Release --output-on-failure
