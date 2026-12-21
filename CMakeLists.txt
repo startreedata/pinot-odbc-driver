@@ -10,7 +10,7 @@
 # specific language governing permissions and limitations under the License.
 
 cmake_minimum_required(VERSION 3.16)
-project(pinot_odbc VERSION 1.0.0 LANGUAGES CXX)
+project(pinot_odbc VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -127,6 +127,27 @@ set(CPACK_RPM_PACKAGE_LICENSE "StarTree Community License")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/Databases")
 include(CPack)
 
+# SQL_DRIVER_VER uses MM.mm.bbbb. Use the package's numeric version even
+# when a release tag overrides the source version or has a suffix.
+function(pad_version_component output value width)
+  string(LENGTH "${value}" length)
+  while(length LESS width)
+    set(value "0${value}")
+    math(EXPR length "${length} + 1")
+  endwhile()
+  set(${output} "${value}" PARENT_SCOPE)
+endfunction()
+
+set(version_pattern "^([0-9]+)[.]([0-9]+)[.]([0-9]+)")
+if(NOT CPACK_PACKAGE_VERSION MATCHES "${version_pattern}")
+  string(REGEX MATCH "${version_pattern}" _ "${PROJECT_VERSION}")
+endif()
+set(driver_version "${CMAKE_MATCH_0}")
+pad_version_component(major "${CMAKE_MATCH_1}" 2)
+pad_version_component(minor "${CMAKE_MATCH_2}" 2)
+pad_version_component(patch "${CMAKE_MATCH_3}" 4)
+target_compile_definitions(pinot_odbc_core PRIVATE PINOT_ODBC_DRIVER_VER="${major}.${minor}.${patch}")
+
 if(PINOT_ODBC_BUILD_TESTS)
   enable_testing()
 
@@ -139,6 +160,7 @@ if(PINOT_ODBC_BUILD_TESTS)
 
   add_executable(integration_tests test/integration_tests.cpp test/mock_broker.cpp)
   target_link_libraries(integration_tests PRIVATE pinot_odbc_core)
+  target_compile_definitions(integration_tests PRIVATE EXPECTED_VERSION="${driver_version}")
   if(ODBCINST_LIBRARY)
     target_link_libraries(integration_tests PRIVATE ${ODBCINST_LIBRARY})
   endif()
