@@ -15,6 +15,7 @@
 // The driver objects are linked directly, so SQL* calls resolve to this
 // driver without going through a driver manager.
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -93,6 +94,12 @@ void testConnectAndGetInfo(MockBroker& broker) {
   SQLSMALLINT len = 0;
   CHECK(SQL_SUCCEEDED(SQLGetInfo(s.dbc, SQL_DBMS_NAME, buf, sizeof(buf), &len)));
   CHECK_EQ(std::string(reinterpret_cast<char*>(buf)), "Apache Pinot");
+  CHECK(SQL_SUCCEEDED(SQLGetInfo(s.dbc, SQL_DRIVER_VER, buf, sizeof(buf), &len)));
+  int major = 0, minor = 0, patch = 0;
+  CHECK_EQ(std::sscanf(EXPECTED_VERSION, "%d.%d.%d", &major, &minor, &patch), 3);
+  char expected[64];
+  std::snprintf(expected, sizeof(expected), "%02d.%02d.%04d", major, minor, patch);
+  CHECK_EQ(std::string(reinterpret_cast<char*>(buf)), expected);
   CHECK(SQL_SUCCEEDED(SQLGetInfo(s.dbc, SQL_DRIVER_ODBC_VER, buf, sizeof(buf), &len)));
   CHECK_EQ(std::string(reinterpret_cast<char*>(buf)), "03.51");
 
